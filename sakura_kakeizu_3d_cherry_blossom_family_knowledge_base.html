@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>桜家系図 · Sakura Kakeizu — 3D Family Knowledge Base</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Shippori Mincho (Japanese Serif), Plus Jakarta Sans, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serifjp: ['"Shippori Mincho"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            sakura: {
+              50: '#FFF7FA',
+              100: '#FCE7EF',
+              200: '#FAD0E0',
+              300: '#FFB7C5',
+              400: '#FF8FA3',
+              500: '#E85D75',
+              600: '#C9425B',
+            },
+            sumi: {
+              900: '#161426',
+              800: '#2B2129',
+              700: '#4A3B47',
+              500: '#7D6A78',
+            },
+            gold: {
+              300: '#F5DFA3',
+              400: '#E5B95C',
+              500: '#C8963E',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #FCE7EF;
+      --glass-bg: rgba(255, 250, 252, 0.80);
+      --glass-sub: rgba(252, 231, 239, 0.55);
+      --glass-border: rgba(232, 93, 117, 0.22);
+      --text-primary: #2B2129;
+      --text-secondary: #63515E;
+      --text-muted: #8E7A88;
+      --accent-rose: #E85D75;
+      --accent-gold: #C8963E;
+      --input-bg: rgba(255, 255, 255, 0.85);
+      --shadow-glass: 0 18px 45px rgba(74, 43, 58, 0.12);
+    }
+
+    body.theme-yozakura {
+      --bg-canvas: #161426;
+      --glass-bg: rgba(24, 21, 42, 0.82);
+      --glass-sub: rgba(34, 30, 58, 0.65);
+      --glass-border: rgba(255, 158, 187, 0.25);
+      --text-primary: #FDF4F7;
+      --text-secondary: #D4C2CE;
+      --text-muted: #988595;
+      --accent-rose: #FF9EBB;
+      --accent-gold: #F2C96B;
+      --input-bg: rgba(18, 16, 33, 0.88);
+      --shadow-glass: 0 22px 55px rgba(0, 0, 0, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      user-select: none;
+      transition: background-color 0.5s ease, color 0.35s ease;
+    }
+
+    /* Serene Frosted Washi Glassmorphism */
+    .washi-glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glass);
+      transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+    }
+
+    .washi-card {
+      background: var(--glass-sub);
+      border: 1px solid var(--glass-border);
+      transition: background 0.35s ease, border-color 0.35s ease;
+    }
+
+    .washi-input {
+      background: var(--input-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      transition: all 0.25s ease;
+    }
+    .washi-input:focus {
+      outline: none;
+      border-color: var(--accent-rose);
+      box-shadow: 0 0 0 3px rgba(232, 93, 117, 0.16);
+    }
+
+    .text-main { color: var(--text-primary); }
+    .text-sub { color: var(--text-secondary); }
+    .text-muted { color: var(--text-muted); }
+    .text-rose-accent { color: var(--accent-rose); }
+    .text-gold-accent { color: var(--accent-gold); }
+    .border-washi { border-color: var(--glass-border); }
+
+    /* Minimalist Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(232, 93, 117, 0.32);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(232, 93, 117, 0.6);
+    }
+
+    /* 3D Floating Tanzaku / Ema Nameplates */
+    .node-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      z-index: 10;
+    }
+    .node-label:hover {
+      transform: translate(-50%, -108%) scale(1.06);
+      z-index: 30;
+    }
+
+    .ema-plaque {
+      background: var(--glass-bg);
+      color: var(--text-primary);
+      border: 1.5px solid var(--glass-border);
+      box-shadow: 0 6px 18px rgba(43, 33, 41, 0.14);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Role Highlight States for Plaques */
+    .ema-target {
+      border-color: #E85D75 !important;
+      background: linear-gradient(135deg, rgba(232, 93, 117, 0.94), rgba(201, 66, 91, 0.96)) !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 0 22px rgba(232, 93, 117, 0.48), 0 8px 20px rgba(0, 0, 0, 0.18) !important;
+    }
+    .ema-target .role-tag { color: #FFE4EC !important; }
+
+    .ema-parent {
+      border-color: #D49B38 !important;
+      box-shadow: 0 0 18px rgba(229, 185, 92, 0.45) !important;
+    }
+
+    .ema-child {
+      border-color: #38A169 !important;
+      box-shadow: 0 0 18px rgba(56, 161, 105, 0.4) !important;
+    }
+
+    .ema-sibling {
+      border-color: #EC6D9A !important;
+      box-shadow: 0 0 18px rgba(236, 109, 154, 0.42) !important;
+    }
+
+    .ema-grandparent {
+      border-color: #4A90E2 !important;
+      box-shadow: 0 0 18px rgba(74, 144, 226, 0.42) !important;
+    }
+
+    .ema-other {
+      border-color: #9F7AEA !important;
+      box-shadow: 0 0 18px rgba(159, 122, 234, 0.42) !important;
+    }
+
+    /* Drawer Smooth Slide */
+    .drawer-transition {
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    .drawer-collapsed {
+      transform: translateX(calc(100% + 2rem));
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="theme-asazakura relative w-screen h-screen overflow-hidden">
+
+  <!-- Full-Viewport 3D Sakura Zen Courtyard Canvas -->
+  <div id="canvas-container" class="fixed inset-0 z-0"></div>
+
+  <!-- 3D Projected Floating Nameplates Layer -->
+  <div id="labels-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden"></div>
+
+  <!-- MINIMAL FLOATING TOP HEADER PILL -->
+  <header class="fixed top-4 left-4 right-4 sm:right-auto z-30 flex items-center gap-2.5 pointer-events-none">
+    <div class="washi-glass rounded-full px-4 py-2 sm:px-5 sm:py-2.5 flex items-center gap-3 sm:gap-4 pointer-events-auto max-w-full">
+      <!-- Cherry Blossom Crest -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span class="w-7 h-7 rounded-full bg-gradient-to-br from-sakura-300 to-sakura-500 flex items-center justify-center text-white text-sm shadow-sm">
+          🌸
+        </span>
+        <div class="leading-tight">
+          <h1 class="font-serifjp text-sm sm:text-base font-bold tracking-wide text-main">
+            桜家系図 <span class="font-normal text-sub">· Sakura Kakeizu</span>
+          </h1>
+        </div>
+      </div>
+
+      <span class="h-4 w-px bg-sakura-400/30 hidden sm:inline-block"></span>
+
+      <!-- Quick Target Person Selector -->
+      <div class="hidden md:flex items-center gap-2">
+        <span class="text-[11px] font-medium text-muted">Focus:</span>
+        <select id="header-person-select" onchange="selectPersonAndFocus(this.value)"
+          class="washi-input rounded-full px-3 py-1 text-xs font-semibold cursor-pointer max-w-[165px] truncate">
+        </select>
+      </div>
+
+      <span class="h-4 w-px bg-sakura-400/30 hidden md:inline-block"></span>
+
+      <!-- Asazakura / Yozakura Theme Mood Toggle -->
+      <button id="theme-toggle-btn" onclick="toggleSakuraTheme()"
+        class="px-3 py-1 rounded-full text-xs font-semibold washi-card hover:border-sakura-500/60 text-main flex items-center gap-1.5 transition cursor-pointer shrink-0"
+        title="Switch between Morning Mist (Asazakura) and Moonlit Twilight (Yozakura)">
+        <span id="theme-icon">☀️</span>
+        <span id="theme-label" class="hidden sm:inline">Asazakura</span>
+      </button>
+    </div>
+
+    <!-- Clean Toggle Button to Open/Close Right Drawer -->
+    <button id="drawer-toggle-btn" onclick="toggleDrawer()"
+      class="pointer-events-auto washi-glass rounded-full px-3.5 py-2 sm:py-2.5 text-xs font-semibold text-main hover:border-sakura-500/60 flex items-center gap-1.5 transition cursor-pointer shrink-0 ml-auto sm:ml-0"
+      title="Toggle Knowledge Base & Inference Drawer">
+      <span id="drawer-toggle-icon">✕</span>
+      <span id="drawer-toggle-text" class="hidden sm:inline">Hide Panel</span>
+    </button>
+  </header>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-18 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+
+  <!-- SINGLE SLEEK COLLAPSIBLE FROSTED-WASHI DRAWER (RIGHT SIDE) -->
+  <aside id="main-drawer" class="drawer-transition fixed top-18 sm:top-20 right-3 sm:right-5 bottom-16 sm:bottom-18 z-20 w-[calc(100vw-1.5rem)] max-w-[390px] washi-glass rounded-3xl flex flex-col overflow-hidden">
+    
+    <!-- Three Crisp Navigation Tabs -->
+    <nav class="flex border-b border-washi px-2 pt-2 gap-1 shrink-0">
+      <button id="tab-btn-query" onclick="switchDrawerTab('query')"
+        class="flex-1 py-2.5 px-2 rounded-t-2xl text-xs font-bold tracking-wide border-b-2 border-sakura-500 text-rose-accent transition cursor-pointer">
+        Query <span class="font-serifjp font-normal opacity-80">(推論)</span>
+      </button>
+      <button id="tab-btn-add" onclick="switchDrawerTab('add')"
+        class="flex-1 py-2.5 px-2 rounded-t-2xl text-xs font-semibold tracking-wide border-b-2 border-transparent text-muted hover:text-main transition cursor-pointer">
+        Add Fact <span class="font-serifjp font-normal opacity-80">(追加)</span>
+      </button>
+      <button id="tab-btn-kb" onclick="switchDrawerTab('kb')"
+        class="flex-1 py-2.5 px-2 rounded-t-2xl text-xs font-semibold tracking-wide border-b-2 border-transparent text-muted hover:text-main transition cursor-pointer">
+        Base KB <span class="font-serifjp font-normal opacity-80">(辞書)</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: QUERY & LOGICAL INFERENCE (推論) -->
+    <div id="tab-panel-query" class="flex-1 flex flex-col overflow-y-auto p-4 sm:p-5 space-y-4">
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">
+            Target Individual (X)
+          </label>
+          <select id="query-person" onchange="runQuery()"
+            class="w-full washi-input rounded-2xl px-3.5 py-2.5 text-sm font-semibold cursor-pointer">
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">
+            Derived Kinship Relation
+          </label>
+          <select id="query-relation" onchange="runQuery()"
+            class="w-full washi-input rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-rose-accent cursor-pointer">
+            <option value="all">🌸 All Derived Relations (Full Kinship)</option>
+            <option value="father">Father — father(X)</option>
+            <option value="mother">Mother — mother(X)</option>
+            <option value="parents">Parents — parents(X)</option>
+            <option value="children">Children — children(X)</option>
+            <option value="siblings">Siblings — siblings(X)</option>
+            <option value="grandparents">Grandparents — grandparents(X)</option>
+            <option value="grandchildren">Grandchildren — grandchildren(X)</option>
+            <option value="lineage">Ancestors & Descendants (Recursive)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Derived Results Section -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Inferred Relatives</span>
+          <span id="query-match-count" class="text-[11px] font-mono text-rose-accent font-medium">0 matches</span>
+        </div>
+        <div id="query-results-container" class="space-y-2"></div>
+      </div>
+
+      <!-- First-Order Logic Proof Box -->
+      <div class="washi-card rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-gold-accent">
+            First-Order Deduction
+          </span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full washi-input text-sub">
+            Derived at Query
+          </span>
+        </div>
+        <div id="logic-rule-box" class="p-2.5 rounded-xl washi-input font-mono text-[11px] text-main leading-relaxed"></div>
+        <div id="inference-steps-box" class="space-y-1.5 font-mono text-[11px] text-sub max-h-40 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: ADD BASE FACT (追加) -->
+    <div id="tab-panel-add" class="hidden flex-1 flex flex-col overflow-y-auto p-4 sm:p-5 space-y-5">
+      <div class="washi-card rounded-2xl p-3.5 text-xs text-sub leading-relaxed">
+        Only <code class="font-mono font-semibold text-rose-accent">father_of</code> and <code class="font-mono font-semibold text-rose-accent">mother_of</code> facts are stored in the Knowledge Base. All other relationships are dynamically derived.
+      </div>
+
+      <form id="fact-form" onsubmit="handleAddFact(event)" class="space-y-4">
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">
+            Parent Name (Subject X)
+          </label>
+          <input type="text" id="input-parent" list="people-datalist" required placeholder="e.g., Robert"
+            class="w-full washi-input rounded-2xl px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">
+            Base Predicate
+          </label>
+          <select id="input-predicate"
+            class="w-full washi-input rounded-2xl px-3.5 py-2.5 text-xs font-mono font-semibold text-rose-accent cursor-pointer">
+            <option value="father_of">father_of (X is biological father of Y)</option>
+            <option value="mother_of">mother_of (X is biological mother of Y)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">
+            Child Name (Object Y)
+          </label>
+          <input type="text" id="input-child" list="people-datalist" required placeholder="e.g., Emma"
+            class="w-full washi-input rounded-2xl px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <button type="submit"
+          class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-sakura-500 to-sakura-600 hover:opacity-95 text-white font-semibold text-xs tracking-wide shadow-lg shadow-sakura-500/25 transition flex items-center justify-center gap-2 cursor-pointer">
+          <span>🌸</span> Inscribe Base Fact
+        </button>
+      </form>
+      <datalist id="people-datalist"></datalist>
+
+      <!-- Sample Clan Presets & Demo Reset -->
+      <div class="pt-3 border-t border-washi space-y-2.5">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-muted">Demo Lineage & Reset</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="loadPreset('james_tom')" class="py-2 px-3 rounded-xl washi-card hover:border-sakura-500/60 text-xs font-semibold text-main transition cursor-pointer">
+            Reset Demo
+          </button>
+          <button onclick="loadPreset('extended_british')" class="py-2 px-3 rounded-xl washi-card hover:border-sakura-500/60 text-xs font-semibold text-main transition cursor-pointer">
+            Extended Family
+          </button>
+        </div>
+        <button onclick="clearKnowledgeBase()" class="w-full py-2 px-3 rounded-xl border border-rose-500/35 hover:bg-rose-500/10 text-xs font-medium text-rose-accent transition cursor-pointer">
+          Clear Knowledge Base
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 3: BASE KB DICTIONARY (辞書) -->
+    <div id="tab-panel-kb" class="hidden flex-1 flex flex-col overflow-hidden p-4 sm:p-5 space-y-3">
+      <!-- Stats & View Toggle -->
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div class="text-xs text-sub">
+          <span id="stat-people" class="font-mono font-bold text-main">0</span> people ·
+          <span id="stat-facts" class="font-mono font-bold text-rose-accent">0</span> base facts
+        </div>
+        <div class="flex rounded-xl washi-card p-0.5 text-[11px] font-semibold">
+          <button id="kb-subtab-list" onclick="switchKBSubtab('list')" class="px-2.5 py-1 rounded-lg bg-sakura-500 text-white transition cursor-pointer">
+            Facts
+          </button>
+          <button id="kb-subtab-json" onclick="switchKBSubtab('json')" class="px-2.5 py-1 rounded-lg text-sub hover:text-main transition cursor-pointer">
+            Raw JSON
+          </button>
+        </div>
+      </div>
+
+      <!-- Stored Facts List View -->
+      <div id="kb-list-container" class="flex-1 flex flex-col overflow-hidden space-y-2.5">
+        <input type="text" id="fact-search" oninput="renderFactsList()" placeholder="Filter stored facts..."
+          class="w-full washi-input rounded-xl px-3 py-2 text-xs shrink-0" />
+        <div id="facts-list" class="flex-1 overflow-y-auto space-y-1.5 pr-1"></div>
+      </div>
+
+      <!-- Raw Dictionary JSON View -->
+      <div id="kb-json-container" class="hidden flex-1 flex flex-col overflow-hidden space-y-2">
+        <div class="flex items-center justify-between shrink-0">
+          <span class="text-[11px] font-mono text-muted">const knowledgeBase =</span>
+          <button onclick="copyRawKB()" class="text-[11px] px-2.5 py-1 rounded-lg washi-card hover:border-sakura-500/60 font-semibold text-rose-accent transition cursor-pointer">
+            Copy Dictionary
+          </button>
+        </div>
+        <pre id="raw-json-output" class="flex-1 overflow-auto p-3 rounded-2xl washi-input font-mono text-[11px] text-main leading-relaxed select-all"></pre>
+      </div>
+    </div>
+  </aside>
+
+  <!-- COMPACT, UNOBTRUSIVE BOTTOM PILL BAR -->
+  <footer class="fixed bottom-4 left-4 right-4 sm:right-auto z-30 pointer-events-none">
+    <div class="washi-glass rounded-full px-4 py-2 sm:px-5 flex flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-4 pointer-events-auto">
+      <!-- Minimal Color Legend -->
+      <div class="flex items-center gap-3 text-[11px] font-medium text-sub">
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#E85D75]"></span>Target
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#D49B38]"></span>Parents
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#38A169]"></span>Children
+        </span>
+        <span class="flex items-center gap-1.5 hidden xs:flex sm:flex">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#EC6D9A]"></span>Siblings
+        </span>
+        <span class="flex items-center gap-1.5 hidden md:flex">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#4A90E2]"></span>Grandparents
+        </span>
+      </div>
+
+      <span class="h-3.5 w-px bg-sakura-400/30 hidden sm:inline-block"></span>
+
+      <!-- Camera Controls -->
+      <div class="flex items-center gap-1.5">
+        <button onclick="resetCameraView()"
+          class="px-3 py-1 rounded-full washi-card hover:border-sakura-500/60 text-[11px] font-semibold text-main transition cursor-pointer">
+          Reset View
+        </button>
+        <button id="btn-auto-orbit" onclick="toggleAutoOrbit()"
+          class="px-3 py-1 rounded-full washi-card hover:border-sakura-500/60 text-[11px] font-semibold text-rose-accent transition cursor-pointer">
+          Auto-Orbit: ON
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. CORE KNOWLEDGE BASE & PURE FIRST-ORDER INFERENCE ENGINE
+    // =========================================================================
+
+    /**
+     * Base Fact Dictionary:
+     * Strictly stores ONLY `father_of` and `mother_of` relations.
+     * Every other kinship relation is derived dynamically at query time.
+     */
+    const knowledgeBase = {
+      father_of: {},
+      mother_of: {}
+    };
+
+    const PRESETS = {
+      james_tom: {
+        father_of: {
+          "Arthur": ["James", "Sarah"],
+          "James": ["Tom", "Lily"],
+          "David": ["Oliver"]
+        },
+        mother_of: {
+          "Eleanor": ["James", "Sarah"],
+          "Mary": ["Tom", "Lily"],
+          "Sarah": ["Oliver"]
+        }
+      },
+      extended_british: {
+        father_of: {
+          "Arthur": ["James", "Sarah", "Robert"],
+          "James": ["Tom", "Lily"],
+          "David": ["Oliver"],
+          "Robert": ["Emma", "Lucas"]
+        },
+        mother_of: {
+          "Eleanor": ["James", "Sarah", "Robert"],
+          "Mary": ["Tom", "Lily"],
+          "Sarah": ["Oliver"],
+          "Claire": ["Emma", "Lucas"]
+        }
+      }
+    };
+
+    const unique = (arr) => Array.from(new Set(arr));
+
+    function normalizeName(raw) {
+      if (!raw) return "";
+      return raw
+        .trim()
+        .replace(/\s+/g, " ")
+        .split(" ")
+        .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" ");
+    }
+
+    /**
+     * Collects all unique individuals mentioned in either `father_of` or `mother_of`.
+     */
+    function getAllPeople() {
+      const peopleSet = new Set();
+      for (const pred of ["father_of", "mother_of"]) {
+        const dict = knowledgeBase[pred];
+        for (const parent of Object.keys(dict)) {
+          peopleSet.add(parent);
+          for (const child of dict[parent]) {
+            peopleSet.add(child);
+          }
+        }
+      }
+      return Array.from(peopleSet).sort((a, b) => a.localeCompare(b));
+    }
+
+    /**
+     * Flattens stored dictionary facts into an array of { predicate, parent, child }.
+     */
+    function getAllFacts() {
+      const facts = [];
+      for (const pred of ["father_of", "mother_of"]) {
+        const dict = knowledgeBase[pred];
+        for (const parent of Object.keys(dict)) {
+          for (const child of dict[parent]) {
+            facts.push({ predicate: pred, parent, child });
+          }
+        }
+      }
+      return facts;
+    }
+
+    function hasFact(predicate, parent, child) {
+      return Boolean(
+        knowledgeBase[predicate] &&
+        Array.isArray(knowledgeBase[predicate][parent]) &&
+        knowledgeBase[predicate][parent].includes(child)
+      );
+    }
+
+    /**
+     * Recursive cycle check: returns true if `candidateAncestor` is already an ancestor of `person`.
+     */
+    function isAncestorOf(candidateAncestor, person, visited = new Set()) {
+      if (candidateAncestor === person) return true;
+      if (visited.has(person)) return false;
+      visited.add(person);
+      const parents = inferParents(person);
+      for (const p of parents) {
+        if (p === candidateAncestor || isAncestorOf(candidateAncestor, p, visited)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Validates and inserts a base fact (`father_of` or `mother_of`) into `knowledgeBase`.
+     */
+    function addBaseFact(predicate, rawParent, rawChild) {
+      const parent = normalizeName(rawParent);
+      const child = normalizeName(rawChild);
+
+      if (!parent || !child) {
+        return { ok: false, message: "Please provide both parent and child names." };
+      }
+      if (parent === child) {
+        return { ok: false, message: `${parent} cannot be their own parent.` };
+      }
+      if (predicate !== "father_of" && predicate !== "mother_of") {
+        return { ok: false, message: "Only father_of and mother_of base predicates are permitted." };
+      }
+      if (hasFact(predicate, parent, child)) {
+        return { ok: false, message: `Fact ${predicate}("${parent}", "${child}") already exists.` };
+      }
+      if (predicate === "father_of") {
+        const existingFather = inferFather(child);
+        if (existingFather && existingFather !== parent) {
+          return { ok: false, message: `${child} already has recorded father ${existingFather}.` };
+        }
+        if (hasFact("mother_of", parent, child)) {
+          return { ok: false, message: `${parent} is already recorded as mother_of ${child}.` };
+        }
+      }
+      if (predicate === "mother_of") {
+        const existingMother = inferMother(child);
+        if (existingMother && existingMother !== parent) {
+          return { ok: false, message: `${child} already has recorded mother ${existingMother}.` };
+        }
+        if (hasFact("father_of", parent, child)) {
+          return { ok: false, message: `${parent} is already recorded as father_of ${child}.` };
+        }
+      }
+      if (isAncestorOf(child, parent)) {
+        return { ok: false, message: `Cycle detected: ${child} is already an ancestor of ${parent}.` };
+      }
+
+      if (!knowledgeBase[predicate][parent]) {
+        knowledgeBase[predicate][parent] = [];
+      }
+      knowledgeBase[predicate][parent].push(child);
+
+      return { ok: true, message: `Inscribed ${predicate}("${parent}", "${child}").` };
+    }
+
+    function removeBaseFact(predicate, parent, child) {
+      if (!knowledgeBase[predicate] || !knowledgeBase[predicate][parent]) return;
+      knowledgeBase[predicate][parent] = knowledgeBase[predicate][parent].filter(c => c !== child);
+      if (knowledgeBase[predicate][parent].length === 0) {
+        delete knowledgeBase[predicate][parent];
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PURE LOGICAL INFERENCE RULES (Derived dynamically, never stored)
+    // -------------------------------------------------------------------------
+
+    /** Rule 1: father(X) = F  <=>  father_of(F, X) */
+    function inferFather(person) {
+      for (const [father, children] of Object.entries(knowledgeBase.father_of)) {
+        if (children.includes(person)) return father;
+      }
+      return null;
+    }
+
+    /** Rule 2: mother(X) = M  <=>  mother_of(M, X) */
+    function inferMother(person) {
+      for (const [mother, children] of Object.entries(knowledgeBase.mother_of)) {
+        if (children.includes(person)) return mother;
+      }
+      return null;
+    }
+
+    /** Rule 3: parents(X) = { P | father_of(P, X) ∨ mother_of(P, X) } */
+    function inferParents(person) {
+      const result = [];
+      const f = inferFather(person);
+      const m = inferMother(person);
+      if (f) result.push(f);
+      if (m) result.push(m);
+      return unique(result);
+    }
+
+    /** Rule 4: children(X) = { C | father_of(X, C) ∨ mother_of(X, C) } */
+    function inferChildren(person) {
+      const fKids = knowledgeBase.father_of[person] || [];
+      const mKids = knowledgeBase.mother_of[person] || [];
+      return unique([...fKids, ...mKids]);
+    }
+
+    /** Rule 5: siblings(X) = { S | ∃P (parent_of(P, X) ∧ parent_of(P, S)) ∧ S ≠ X } */
+    function inferSiblings(person) {
+      const parents = inferParents(person);
+      const sibs = [];
+      for (const p of parents) {
+        for (const kid of inferChildren(p)) {
+          if (kid !== person) sibs.push(kid);
+        }
+      }
+      return unique(sibs);
+    }
+
+    /** Rule 6: grandparents(X) = { GP | ∃P (parent_of(P, X) ∧ parent_of(GP, P)) } */
+    function inferGrandparents(person) {
+      const parents = inferParents(person);
+      const gps = [];
+      for (const p of parents) {
+        for (const gp of inferParents(p)) {
+          gps.push(gp);
+        }
+      }
+      return unique(gps);
+    }
+
+    /** Rule 7: grandchildren(X) = { GC | ∃C (parent_of(X, C) ∧ parent_of(C, GC)) } */
+    function inferGrandchildren(person) {
+      const kids = inferChildren(person);
+      const gcs = [];
+      for (const c of kids) {
+        for (const gc of inferChildren(c)) {
+          gcs.push(gc);
+        }
+      }
+      return unique(gcs);
+    }
+
+    /** Rule 8: ancestors(X) = transitive closure of parents(X) */
+    function inferAncestors(person, visited = new Set()) {
+      const res = [];
+      for (const p of inferParents(person)) {
+        if (!visited.has(p)) {
+          visited.add(p);
+          res.push(p, ...inferAncestors(p, visited));
+        }
+      }
+      return unique(res);
+    }
+
+    /** Rule 9: descendants(X) = transitive closure of children(X) */
+    function inferDescendants(person, visited = new Set()) {
+      const res = [];
+      for (const c of inferChildren(person)) {
+        if (!visited.has(c)) {
+          visited.add(c);
+          res.push(c, ...inferDescendants(c, visited));
+        }
+      }
+      return unique(res);
+    }
+
+    function loadPreset(presetKey) {
+      const preset = PRESETS[presetKey];
+      if (!preset) return;
+      knowledgeBase.father_of = JSON.parse(JSON.stringify(preset.father_of));
+      knowledgeBase.mother_of = JSON.parse(JSON.stringify(preset.mother_of));
+      const defaultFocus = "Tom";
+      const label = presetKey === "james_tom" ? "James & Tom demo family" : "Extended English family";
+      showToast(`Loaded ${label} lineage.`, "success");
+      refreshApplication(defaultFocus);
+    }
+
+    function clearKnowledgeBase() {
+      knowledgeBase.father_of = {};
+      knowledgeBase.mother_of = {};
+      showToast("Knowledge Base cleared.", "info");
+      refreshApplication();
+    }
+
+    // =========================================================================
+    // 2. UI DRAWER, TABS, THEME MOOD & QUERY TRACE
+    // =========================================================================
+
+    let selectedPerson = "Tom";
+    let highlightedRoles = {};
+    let isYozakura = false;
+    let isDrawerOpen = true;
+
+    function toggleSakuraTheme() {
+      isYozakura = !isYozakura;
+      document.body.classList.toggle("theme-yozakura", isYozakura);
+      document.body.classList.toggle("theme-asazakura", !isYozakura);
+
+      const icon = document.getElementById("theme-icon");
+      const label = document.getElementById("theme-label");
+      if (icon) icon.textContent = isYozakura ? "🌙" : "☀️";
+      if (label) label.textContent = isYozakura ? "Yozakura" : "Asazakura";
+
+      updateThreeJSTheme();
+    }
+
+    function toggleDrawer() {
+      isDrawerOpen = !isDrawerOpen;
+      const drawer = document.getElementById("main-drawer");
+      const icon = document.getElementById("drawer-toggle-icon");
+      const text = document.getElementById("drawer-toggle-text");
+
+      if (drawer) {
+        drawer.classList.toggle("drawer-collapsed", !isDrawerOpen);
+      }
+      if (icon) icon.textContent = isDrawerOpen ? "✕" : "☰";
+      if (text) text.textContent = isDrawerOpen ? "Hide Panel" : "Open Panel";
+    }
+
+    function switchDrawerTab(tabName) {
+      const tabs = ["query", "add", "kb"];
+      tabs.forEach((t) => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        const panel = document.getElementById(`tab-panel-${t}`);
+        const active = t === tabName;
+
+        if (btn) {
+          btn.classList.toggle("border-sakura-500", active);
+          btn.classList.toggle("text-rose-accent", active);
+          btn.classList.toggle("font-bold", active);
+          btn.classList.toggle("border-transparent", !active);
+          btn.classList.toggle("text-muted", !active);
+          btn.classList.toggle("font-semibold", !active);
+        }
+        if (panel) {
+          panel.classList.toggle("hidden", !active);
+        }
+      });
+
+      if (tabName === "kb") {
+        renderFactsList();
+      }
+    }
+
+    function switchKBSubtab(subtab) {
+      const isList = subtab === "list";
+      const listBtn = document.getElementById("kb-subtab-list");
+      const jsonBtn = document.getElementById("kb-subtab-json");
+      const listContainer = document.getElementById("kb-list-container");
+      const jsonContainer = document.getElementById("kb-json-container");
+
+      if (listBtn) {
+        listBtn.classList.toggle("bg-sakura-500", isList);
+        listBtn.classList.toggle("text-white", isList);
+        listBtn.classList.toggle("text-sub", !isList);
+      }
+      if (jsonBtn) {
+        jsonBtn.classList.toggle("bg-sakura-500", !isList);
+        jsonBtn.classList.toggle("text-white", !isList);
+        jsonBtn.classList.toggle("text-sub", isList);
+      }
+      if (listContainer) listContainer.classList.toggle("hidden", !isList);
+      if (jsonContainer) jsonContainer.classList.toggle("hidden", isList);
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+
+      const toast = document.createElement("div");
+      const accent =
+        type === "error"
+          ? "border-rose-500 text-rose-600 dark:text-rose-300"
+          : type === "success"
+          ? "border-emerald-500 text-emerald-700 dark:text-emerald-300"
+          : "border-sakura-400 text-main";
+
+      toast.className = `washi-glass rounded-2xl px-4 py-2.5 text-xs font-semibold border ${accent} shadow-lg transition-all duration-300 opacity-0 -translate-y-2`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("opacity-0", "-translate-y-2");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "-translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function selectPersonAndFocus(person) {
+      if (!person) return;
+      selectedPerson = person;
+      const headerSel = document.getElementById("header-person-select");
+      const querySel = document.getElementById("query-person");
+      if (headerSel) headerSel.value = person;
+      if (querySel) querySel.value = person;
+
+      runQuery();
+      focusCameraOnNode(person);
+    }
+
+    function refreshApplication(preferredPerson = null) {
+      const people = getAllPeople();
+      const facts = getAllFacts();
+
+      // Update Stats
+      const statPeople = document.getElementById("stat-people");
+      const statFacts = document.getElementById("stat-facts");
+      if (statPeople) statPeople.textContent = people.length;
+      if (statFacts) statFacts.textContent = facts.length;
+
+      // Choose active person
+      if (preferredPerson && people.includes(preferredPerson)) {
+        selectedPerson = preferredPerson;
+      } else if (!people.includes(selectedPerson)) {
+        selectedPerson = people.includes("Tom") ? "Tom" : (people[0] || "");
+      }
+
+      // Populate Select Dropdowns & Datalist
+      const headerSel = document.getElementById("header-person-select");
+      const querySel = document.getElementById("query-person");
+      const datalist = document.getElementById("people-datalist");
+
+      [headerSel, querySel].forEach((sel) => {
+        if (!sel) return;
+        sel.innerHTML = "";
+        if (people.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "No family members yet";
+          sel.appendChild(opt);
+        } else {
+          people.forEach((p) => {
+            const opt = document.createElement("option");
+            opt.value = p;
+            opt.textContent = p;
+            if (p === selectedPerson) opt.selected = true;
+            sel.appendChild(opt);
+          });
+        }
+      });
+
+      if (datalist) {
+        datalist.innerHTML = people.map((p) => `<option value="${p}"></option>`).join("");
+      }
+
+      // Render Facts & Raw Dictionary
+      renderFactsList();
+      const rawOutput = document.getElementById("raw-json-output");
+      if (rawOutput) {
+        rawOutput.textContent = JSON.stringify(knowledgeBase, null, 2);
+      }
+
+      // Rebuild 3D Scene & Run Inference Query
+      rebuild3DTree();
+      runQuery();
+    }
+
+    function renderFactsList() {
+      const listEl = document.getElementById("facts-list");
+      const searchEl = document.getElementById("fact-search");
+      if (!listEl) return;
+
+      const filter = (searchEl ? searchEl.value : "").trim().toLowerCase();
+      const facts = getAllFacts().filter(
+        (f) =>
+          !filter ||
+          f.parent.toLowerCase().includes(filter) ||
+          f.child.toLowerCase().includes(filter) ||
+          f.predicate.toLowerCase().includes(filter)
+      );
+
+      if (facts.length === 0) {
+        listEl.innerHTML = `<div class="p-4 rounded-2xl washi-card text-center text-xs text-muted">No matching base facts stored.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = facts
+        .map(
+          (f) => `
+          <div class="washi-card rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            <div class="font-mono truncate">
+              <span class="text-rose-accent font-semibold">${f.predicate}</span>(<span class="font-bold text-main">"${f.parent}"</span>, <span class="font-bold text-main">"${f.child}"</span>)
+            </div>
+            <button onclick="deleteFactAndRefresh('${f.predicate}', '${f.parent.replace(/'/g, "\\'")}', '${f.child.replace(/'/g, "\\'")}')"
+              class="px-2 py-0.5 rounded-lg text-[11px] text-muted hover:text-rose-accent hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+              title="Remove base fact">
+              ✕
+            </button>
+          </div>`
+        )
+        .join("");
+    }
+
+    function deleteFactAndRefresh(predicate, parent, child) {
+      removeBaseFact(predicate, parent, child);
+      showToast(`Removed ${predicate}("${parent}", "${child}").`, "info");
+      refreshApplication();
+    }
+
+    function handleAddFact(event) {
+      event.preventDefault();
+      const parentInput = document.getElementById("input-parent");
+      const predSelect = document.getElementById("input-predicate");
+      const childInput = document.getElementById("input-child");
+
+      const res = addBaseFact(predSelect.value, parentInput.value, childInput.value);
+      if (!res.ok) {
+        showToast(res.message, "error");
+        return;
+      }
+
+      const newChild = normalizeName(childInput.value);
+      parentInput.value = "";
+      childInput.value = "";
+      showToast(res.message, "success");
+      refreshApplication(newChild);
+    }
+
+    function copyRawKB() {
+      const text = JSON.stringify(knowledgeBase, null, 2);
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Copied knowledgeBase dictionary to clipboard.", "success");
+      } catch (err) {
+        showToast("Unable to copy dictionary.", "error");
+      }
+      document.body.removeChild(ta);
+    }
+
+    /**
+     * Executes logical inference for the active target person and relation,
+     * updates the explanation trace, and highlights the 3D Sakura graph.
+     */
+    function runQuery() {
+      const querySel = document.getElementById("query-person");
+      const relSel = document.getElementById("query-relation");
+      const resultsBox = document.getElementById("query-results-container");
+      const countBadge = document.getElementById("query-match-count");
+      const ruleBox = document.getElementById("logic-rule-box");
+      const stepsBox = document.getElementById("inference-steps-box");
+
+      if (!querySel || !relSel || !resultsBox) return;
+
+      selectedPerson = querySel.value;
+      const relation = relSel.value;
+      highlightedRoles = {};
+
+      if (!selectedPerson) {
+        countBadge.textContent = "0 matches";
+        resultsBox.innerHTML = `<div class="p-3.5 rounded-2xl washi-card text-xs text-muted">Add family facts to begin querying relationships.</div>`;
+        ruleBox.textContent = "Knowledge Base is empty.";
+        stepsBox.innerHTML = "";
+        updateNodeHighlights();
+        updateLabelStyles();
+        return;
+      }
+
+      highlightedRoles[selectedPerson] = { role: "Target (X)", type: "target" };
+
+      const father = inferFather(selectedPerson);
+      const mother = inferMother(selectedPerson);
+      const parents = inferParents(selectedPerson);
+      const children = inferChildren(selectedPerson);
+      const siblings = inferSiblings(selectedPerson);
+      const grandparents = inferGrandparents(selectedPerson);
+      const grandchildren = inferGrandchildren(selectedPerson);
+      const ancestors = inferAncestors(selectedPerson);
+      const descendants = inferDescendants(selectedPerson);
+
+      let cards = [];
+      let totalMatches = 0;
+      let formula = "";
+      let steps = [];
+
+      const assignRole = (names, roleLabel, typeKey) => {
+        names.forEach((n) => {
+          if (n !== selectedPerson && !highlightedRoles[n]) {
+            highlightedRoles[n] = { role: roleLabel, type: typeKey };
+          }
+        });
+      };
+
+      if (relation === "all") {
+        formula = `Kinship(${selectedPerson}) = Father ∪ Mother ∪ Children ∪ Siblings ∪ Grandparents ∪ Grandchildren`;
+        const groups = [
+          { title: "Father (父)", badge: "Direct Fact", items: father ? [father] : [], role: "Father", type: "parent" },
+          { title: "Mother (母)", badge: "Direct Fact", items: mother ? [mother] : [], role: "Mother", type: "parent" },
+          { title: "Parents (両親)", badge: "Derived Union", items: parents, role: "Parent", type: "parent" },
+          { title: "Children (子)", badge: "Derived Inverse", items: children, role: "Child", type: "child" },
+          { title: "Siblings (兄弟姉妹)", badge: "Shared Parent", items: siblings, role: "Sibling", type: "sibling" },
+          { title: "Grandparents (祖父母)", badge: "2-Hop Ancestor", items: grandparents, role: "Grandparent", type: "grandparent" },
+          { title: "Grandchildren (孫)", badge: "2-Hop Descendant", items: grandchildren, role: "Grandchild", type: "other" }
+        ];
+
+        groups.forEach((g) => {
+          assignRole(g.items, g.role, g.type);
+          if (g.title !== "Parents (両親)") {
+            totalMatches += g.items.length;
+          }
+          cards.push(renderRelationCard(g.title, g.badge, g.items));
+        });
+
+        if (father) steps.push(`✓ father_of("${father}", "${selectedPerson}") ⇒ Father = ${father}`);
+        if (mother) steps.push(`✓ mother_of("${mother}", "${selectedPerson}") ⇒ Mother = ${mother}`);
+        if (children.length) steps.push(`✓ parent_of("${selectedPerson}", Y) ⇒ Children = [${children.join(", ")}]`);
+        if (siblings.length) steps.push(`✓ ∃P: parent_of(P, "${selectedPerson}") ∧ parent_of(P, S) ⇒ Siblings = [${siblings.join(", ")}]`);
+        if (grandparents.length) steps.push(`✓ parent_of(GP, P) ∧ parent_of(P, "${selectedPerson}") ⇒ Grandparents = [${grandparents.join(", ")}]`);
+        if (grandchildren.length) steps.push(`✓ parent_of("${selectedPerson}", C) ∧ parent_of(C, GC) ⇒ Grandchildren = [${grandchildren.join(", ")}]`);
+        if (steps.length === 0) steps.push(`• No connected facts found for "${selectedPerson}".`);
+      } else if (relation === "father") {
+        formula = `father(${selectedPerson}) = F  ⇔  father_of(F, ${selectedPerson}) ∈ KB`;
+        const items = father ? [father] : [];
+        assignRole(items, "Father", "parent");
+        totalMatches = items.length;
+        cards.push(renderRelationCard("Father (父)", "Base Lookup", items));
+        steps.push(father ? `✓ Matched father_of("${father}", "${selectedPerson}")` : `✗ No father_of(F, "${selectedPerson}") in KB`);
+      } else if (relation === "mother") {
+        formula = `mother(${selectedPerson}) = M  ⇔  mother_of(M, ${selectedPerson}) ∈ KB`;
+        const items = mother ? [mother] : [];
+        assignRole(items, "Mother", "parent");
+        totalMatches = items.length;
+        cards.push(renderRelationCard("Mother (母)", "Base Lookup", items));
+        steps.push(mother ? `✓ Matched mother_of("${mother}", "${selectedPerson}")` : `✗ No mother_of(M, "${selectedPerson}") in KB`);
+      } else if (relation === "parents") {
+        formula = `parents(${selectedPerson}) = { P | father_of(P, ${selectedPerson}) ∨ mother_of(P, ${selectedPerson}) }`;
+        assignRole(parents, "Parent", "parent");
+        totalMatches = parents.length;
+        cards.push(renderRelationCard("Parents (両親)", "Disjunctive Rule", parents));
+        if (father) steps.push(`✓ father_of("${father}", "${selectedPerson}") ⇒ ${father}`);
+        if (mother) steps.push(`✓ mother_of("${mother}", "${selectedPerson}") ⇒ ${mother}`);
+        if (!parents.length) steps.push(`✗ No parents recorded for "${selectedPerson}".`);
+      } else if (relation === "children") {
+        formula = `children(${selectedPerson}) = { C | father_of(${selectedPerson}, C) ∨ mother_of(${selectedPerson}, C) }`;
+        assignRole(children, "Child", "child");
+        totalMatches = children.length;
+        cards.push(renderRelationCard("Children (子)", "Inverse Rule", children));
+        children.forEach((c) => {
+          const via = hasFact("father_of", selectedPerson, c) ? "father_of" : "mother_of";
+          steps.push(`✓ ${via}("${selectedPerson}", "${c}") ⇒ ${c}`);
+        });
+        if (!children.length) steps.push(`✗ No children recorded for "${selectedPerson}".`);
+      } else if (relation === "siblings") {
+        formula = `siblings(${selectedPerson}) = { S | ∃P (parent_of(P, ${selectedPerson}) ∧ parent_of(P, S)) ∧ S ≠ ${selectedPerson} }`;
+        assignRole(siblings, "Sibling", "sibling");
+        totalMatches = siblings.length;
+        cards.push(renderRelationCard("Siblings (兄弟姉妹)", "Co-Parent Rule", siblings));
+        parents.forEach((p) => {
+          const coKids = inferChildren(p).filter((k) => k !== selectedPerson);
+          if (coKids.length) {
+            steps.push(`✓ Via parent "${p}": children(${p}) \\ {${selectedPerson}} = [${coKids.join(", ")}]`);
+          }
+        });
+        if (!siblings.length) steps.push(`✗ No siblings derived for "${selectedPerson}".`);
+      } else if (relation === "grandparents") {
+        formula = `grandparents(${selectedPerson}) = { GP | ∃P (parent_of(P, ${selectedPerson}) ∧ parent_of(GP, P)) }`;
+        assignRole(grandparents, "Grandparent", "grandparent");
+        totalMatches = grandparents.length;
+        cards.push(renderRelationCard("Grandparents (祖父母)", "2-Step Composition", grandparents));
+        parents.forEach((p) => {
+          const gps = inferParents(p);
+          if (gps.length) {
+            steps.push(`✓ parent("${p}", "${selectedPerson}") ∧ parents("${p}") = [${gps.join(", ")}]`);
+          }
+        });
+        if (!grandparents.length) steps.push(`✗ No grandparents derived for "${selectedPerson}".`);
+      } else if (relation === "grandchildren") {
+        formula = `grandchildren(${selectedPerson}) = { GC | ∃C (parent_of(${selectedPerson}, C) ∧ parent_of(C, GC)) }`;
+        assignRole(grandchildren, "Grandchild", "other");
+        totalMatches = grandchildren.length;
+        cards.push(renderRelationCard("Grandchildren (孫)", "2-Step Composition", grandchildren));
+        children.forEach((c) => {
+          const gcs = inferChildren(c);
+          if (gcs.length) {
+            steps.push(`✓ parent("${selectedPerson}", "${c}") ∧ children("${c}") = [${gcs.join(", ")}]`);
+          }
+        });
+        if (!grandchildren.length) steps.push(`✗ No grandchildren derived for "${selectedPerson}".`);
+      } else if (relation === "lineage") {
+        formula = `ancestors(X) = parents⁺(X) ,  descendants(X) = children⁺(X)`;
+        assignRole(ancestors, "Ancestor", "grandparent");
+        assignRole(descendants, "Descendant", "child");
+        totalMatches = ancestors.length + descendants.length;
+        cards.push(renderRelationCard("All Ancestors (先祖)", "Transitive Closure", ancestors));
+        cards.push(renderRelationCard("All Descendants (子孫)", "Transitive Closure", descendants));
+        steps.push(`✓ Ancestors⁺(${selectedPerson}) = [${ancestors.join(", ") || "none"}]`);
+        steps.push(`✓ Descendants⁺(${selectedPerson}) = [${descendants.join(", ") || "none"}]`);
+      }
+
+      countBadge.textContent = `${totalMatches} match${totalMatches === 1 ? "" : "es"}`;
+      resultsBox.innerHTML = cards.join("");
+      ruleBox.textContent = formula;
+      stepsBox.innerHTML = steps.map((s) => `<div>${s}</div>`).join("");
+
+      updateNodeHighlights();
+      updateLabelStyles();
+    }
+
+    function renderRelationCard(title, badge, peopleList) {
+      const chips =
+        peopleList.length > 0
+          ? peopleList
+              .map(
+                (name) => `
+                <button onclick="selectPersonAndFocus('${name.replace(/'/g, "\\'")}')"
+                  class="px-2.5 py-1 rounded-full washi-input hover:border-sakura-500 text-xs font-semibold text-main transition cursor-pointer">
+                  ${name}
+                </button>`
+              )
+              .join("")
+          : `<span class="text-xs italic text-muted">None derived</span>`;
+
+      return `
+        <div class="washi-card rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-main">${title}</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full washi-input text-rose-accent">${badge}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${chips}</div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 3. THREE.JS 3D SAKURA ZEN COURTYARD & LINEAGE VISUALIZATION
+    // =========================================================================
+
+    let scene, camera, renderer, controls;
+    let ambientLight, sunLight, blossomLight;
+    let pondMesh, pondRingMat;
+    let sakuraPetals, petalVelocities = [];
+    let treeGroup = null;
+    let nodeMeshes = {};
+    let nodePositions = {};
+    let labelElements = {};
+    let lineagePulses = [];
+    let clock = null;
+
+    const ROLE_COLORS = {
+      target: 0xE85D75,
+      parent: 0xD49B38,
+      child: 0x38A169,
+      sibling: 0xEC6D9A,
+      grandparent: 0x4A90E2,
+      other: 0x9F7AEA,
+      neutral: 0xF7BACB
+    };
+
+    function initThreeJS() {
+      const container = document.getElementById("canvas-container");
+      if (!container || typeof THREE === "undefined") return;
+
+      clock = new THREE.Clock();
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xFCE7EF);
+      scene.fog = new THREE.FogExp2(0xFCE7EF, 0.015);
+
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
+
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 200);
+      camera.position.set(0, 7.5, 22);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.innerHTML = "";
+      container.appendChild(renderer.domElement);
+
+      // OrbitControls
+      if (THREE.OrbitControls) {
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI * 0.48;
+        controls.minDistance = 7;
+        controls.maxDistance = 42;
+        controls.target.set(0, 3.2, 0);
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.45;
+      }
+
+      // Serene Lighting
+      ambientLight = new THREE.AmbientLight(0xFFF5F8, 0.85);
+      scene.add(ambientLight);
+
+      sunLight = new THREE.DirectionalLight(0xFFF0E5, 0.95);
+      sunLight.position.set(12, 22, 14);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      scene.add(sunLight);
+
+      blossomLight = new THREE.PointLight(0xFF9EBB, 0.8, 35);
+      blossomLight.position.set(0, 8, 4);
+      scene.add(blossomLight);
+
+      buildZenCourtyardEnvironment();
+      createSakuraPetals();
+
+      window.addEventListener("resize", onWindowResize);
+    }
+
+    function buildZenCourtyardEnvironment() {
+      // Reflective Water Mirror Disc
+      const pondGeo = new THREE.CircleGeometry(28, 64);
+      const pondMat = new THREE.MeshStandardMaterial({
+        color: 0xF7D6E4,
+        roughness: 0.25,
+        metalness: 0.12
+      });
+      pondMesh = new THREE.Mesh(pondGeo, pondMat);
+      pondMesh.rotation.x = -Math.PI / 2;
+      pondMesh.position.y = -0.5;
+      pondMesh.receiveShadow = true;
+      scene.add(pondMesh);
+
+      // Concentric Zen Ripples
+      pondRingMat = new THREE.MeshBasicMaterial({
+        color: 0xFFFFFF,
+        transparent: true,
+        opacity: 0.35,
+        side: THREE.DoubleSide
+      });
+      [5.5, 9.5, 14.0, 19.0].forEach((radius) => {
+        const ringGeo = new THREE.RingGeometry(radius, radius + 0.06, 64);
+        const ring = new THREE.Mesh(ringGeo, pondRingMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.48;
+        scene.add(ring);
+      });
+
+      // Decorative Perimeter Sakura Trees & Stone Lanterns (Toro)
+      const cornerCoords = [
+        [-13, -9],
+        [13, -9],
+        [-14, 7],
+        [14, 7]
+      ];
+
+      cornerCoords.forEach(([x, z], idx) => {
+        // Stone Lantern (Toro)
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xB8AEB5, roughness: 0.85 });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.35, 8), stoneMat);
+        base.position.set(x * 0.72, -0.32, z * 0.72);
+        scene.add(base);
+
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.1, 8), stoneMat);
+        pillar.position.set(x * 0.72, 0.35, z * 0.72);
+        scene.add(pillar);
+
+        const lanternCore = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.38, 0.38),
+          new THREE.MeshBasicMaterial({ color: 0xFFE29A })
+        );
+        lanternCore.position.set(x * 0.72, 1.05, z * 0.72);
+        scene.add(lanternCore);
+
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.42, 6), stoneMat);
+        roof.position.set(x * 0.72, 1.42, z * 0.72);
+        scene.add(roof);
+
+        // Background Sakura Tree Silhouette
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5C4048, roughness: 0.9 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.52, 5.2, 8), trunkMat);
+        trunk.position.set(x, 2.0, z);
+        trunk.rotation.z = idx % 2 === 0 ? -0.08 : 0.08;
+        scene.add(trunk);
+
+        const canopyMat = new THREE.MeshStandardMaterial({
+          color: idx % 2 === 0 ? 0xFFB7C5 : 0xFF9EB5,
+          roughness: 0.75
+        });
+        const puffs = [
+          [0, 5.2, 0, 2.5],
+          [-1.4, 4.7, 0.8, 1.9],
+          [1.4, 4.8, -0.6, 2.0]
+        ];
+        puffs.forEach(([px, py, pz, r]) => {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), canopyMat);
+          puff.position.set(x + px, py, z + pz);
+          scene.add(puff);
+        });
+      });
+    }
+
+    function createSakuraPetals() {
+      const count = 160;
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(count * 3);
+      petalVelocities = [];
+
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 34;
+        positions[i * 3 + 1] = Math.random() * 16;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 28;
+        petalVelocities.push({
+          fall: 0.012 + Math.random() * 0.018,
+          driftX: (Math.random() - 0.5) * 0.015,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0xFF9EBB,
+        size: 0.24,
+        transparent: true,
+        opacity: 0.85
+      });
+
+      sakuraPetals = new THREE.Points(geo, mat);
+      scene.add(sakuraPetals);
+    }
+
+    function updateThreeJSTheme() {
+      if (!scene) return;
+      const bgHex = isYozakura ? 0x161426 : 0xFCE7EF;
+      scene.background.setHex(bgHex);
+      scene.fog.color.setHex(bgHex);
+
+      if (ambientLight) {
+        ambientLight.color.setHex(isYozakura ? 0x7A74A8 : 0xFFF5F8);
+        ambientLight.intensity = isYozakura ? 0.7 : 0.85;
+      }
+      if (sunLight) {
+        sunLight.color.setHex(isYozakura ? 0xB8C7FF : 0xFFF0E5);
+        sunLight.intensity = isYozakura ? 0.65 : 0.95;
+      }
+      if (pondMesh) {
+        pondMesh.material.color.setHex(isYozakura ? 0x1E1B36 : 0xF7D6E4);
+      }
+      if (pondRingMat) {
+        pondRingMat.color.setHex(isYozakura ? 0xFF9EBB : 0xFFFFFF);
+        pondRingMat.opacity = isYozakura ? 0.22 : 0.35;
+      }
+    }
+
+    /**
+     * Computes clean generational tiers (top-down) so ancestors sit above descendants
+     * with generous horizontal spacing.
+     */
+    function computeGenerationalLayout(people) {
+      const levels = {};
+      people.forEach((p) => (levels[p] = 0));
+
+      // Relax levels so every child is at least 1 generation below each parent
+      for (let iter = 0; iter < people.length + 2; iter++) {
+        let changed = false;
+        people.forEach((p) => {
+          const parents = inferParents(p);
+          parents.forEach((par) => {
+            if (levels[p] <= levels[par]) {
+              levels[p] = levels[par] + 1;
+              changed = true;
+            }
+          });
+        });
+        if (!changed) break;
+      }
+
+      // Group people by generation tier
+      const tiers = {};
+      let maxTier = 0;
+      people.forEach((p) => {
+        const t = levels[p];
+        if (!tiers[t]) tiers[t] = [];
+        tiers[t].push(p);
+        if (t > maxTier) maxTier = t;
+      });
+
+      const positions = {};
+      const verticalGap = 3.6;
+      const topY = 1.6 + maxTier * verticalGap;
+
+      Object.keys(tiers).forEach((tKey) => {
+        const t = Number(tKey);
+        const row = tiers[t];
+        const spacingX = Math.max(4.4, Math.min(6.2, 22 / Math.max(row.length, 1)));
+        const startX = -((row.length - 1) * spacingX) / 2;
+
+        row.forEach((person, idx) => {
+          const zWave = (idx % 2 === 0 ? 0.45 : -0.45);
+          positions[person] = new THREE.Vector3(
+            startX + idx * spacingX,
+            topY - t * verticalGap,
+            zWave
+          );
+        });
+      });
+
+      return positions;
+    }
+
+    /**
+     * Reconstructs the 3D family tree nodes, curved cherrywood branches,
+     * and floating Ema nameplates whenever facts change.
+     */
+    function rebuild3DTree() {
+      const labelsLayer = document.getElementById("labels-layer");
+      if (labelsLayer) labelsLayer.innerHTML = "";
+
+      nodeMeshes = {};
+      nodePositions = {};
+      labelElements = {};
+      lineagePulses = [];
+
+      if (!scene) return;
+
+      if (treeGroup) {
+        scene.remove(treeGroup);
+      }
+      treeGroup = new THREE.Group();
+      scene.add(treeGroup);
+
+      const people = getAllPeople();
+      if (people.length === 0) return;
+
+      nodePositions = computeGenerationalLayout(people);
+
+      // 1. Build 3D Ema Lantern Nodes for each person
+      people.forEach((person) => {
+        const pos = nodePositions[person];
+        const holder = new THREE.Group();
+        holder.position.copy(pos);
+
+        // Wooden Ema Lantern Body
+        const bodyGeo = new THREE.CylinderGeometry(0.46, 0.38, 0.72, 6);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: 0xFFF3F7,
+          emissive: ROLE_COLORS.neutral,
+          emissiveIntensity: 0.25,
+          roughness: 0.35
+        });
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        bodyMesh.castShadow = true;
+        holder.add(bodyMesh);
+
+        // Glowing Aura Halo Ring
+        const haloGeo = new THREE.TorusGeometry(0.68, 0.045, 12, 36);
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: ROLE_COLORS.neutral,
+          transparent: true,
+          opacity: 0.75
+        });
+        const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+        haloMesh.rotation.x = Math.PI / 2;
+        holder.add(haloMesh);
+
+        // Cherrywood Cap
+        const capGeo = new THREE.ConeGeometry(0.56, 0.28, 6);
+        const capMat = new THREE.MeshStandardMaterial({ color: 0x5E3A44, roughness: 0.7 });
+        const capMesh = new THREE.Mesh(capGeo, capMat);
+        capMesh.position.y = 0.48;
+        holder.add(capMesh);
+
+        treeGroup.add(holder);
+        nodeMeshes[person] = { holder, bodyMat, haloMat, baseY: pos.y };
+
+        // Create Clickable Floating DOM Ema Nameplate
+        if (labelsLayer) {
+          const el = document.createElement("div");
+          el.className = "node-label";
+          el.onclick = () => selectPersonAndFocus(person);
+          el.innerHTML = `
+            <div class="ema-plaque rounded-2xl px-3 py-1.5 text-center min-w-[78px] transition-all duration-200">
+              <div class="text-xs font-bold tracking-tight leading-tight">${person}</div>
+              <div class="role-tag text-[9px] font-mono uppercase tracking-wider text-muted mt-0.5">Member</div>
+            </div>`;
+          labelsLayer.appendChild(el);
+          labelElements[person] = el;
+        }
+      });
+
+      // 2. Build Curved Cherrywood Lineage Branches for every Parent -> Child link
+      const links = [];
+      people.forEach((parent) => {
+        inferChildren(parent).forEach((child) => {
+          links.push({ parent, child });
+        });
+      });
+
+      links.forEach(({ parent, child }) => {
+        const pPos = nodePositions[parent];
+        const cPos = nodePositions[child];
+        if (!pPos || !cPos) return;
+
+        const midY = (pPos.y + cPos.y) * 0.5;
+        const curve = new THREE.CubicBezierCurve3(
+          new THREE.Vector3(pPos.x, pPos.y - 0.35, pPos.z),
+          new THREE.Vector3(pPos.x, midY, pPos.z + 0.35),
+          new THREE.Vector3(cPos.x, midY, cPos.z + 0.35),
+          new THREE.Vector3(cPos.x, cPos.y + 0.45, cPos.z)
+        );
+
+        const isFather = hasFact("father_of", parent, child);
+        const branchGeo = new THREE.TubeGeometry(curve, 24, 0.045, 8, false);
+        const branchMat = new THREE.MeshStandardMaterial({
+          color: isFather ? 0x8A5A68 : 0xD97B93,
+          roughness: 0.6
+        });
+        const branchMesh = new THREE.Mesh(branchGeo, branchMat);
+        treeGroup.add(branchMesh);
+
+        // Animated Blossom Light Pulse along the Branch
+        const pulseGeo = new THREE.SphereGeometry(0.11, 12, 12);
+        const pulseMat = new THREE.MeshBasicMaterial({
+          color: isFather ? 0xF2C96B : 0xFF9EBB
+        });
+        const pulseMesh = new THREE.Mesh(pulseGeo, pulseMat);
+        treeGroup.add(pulseMesh);
+
+        lineagePulses.push({
+          mesh: pulseMesh,
+          curve,
+          t: Math.random(),
+          speed: 0.0045 + Math.random() * 0.0025
+        });
+      });
+
+      updateNodeHighlights();
+      updateLabelStyles();
+    }
+
+    function updateNodeHighlights() {
+      Object.entries(nodeMeshes).forEach(([person, obj]) => {
+        const info = highlightedRoles[person];
+        const roleType = info ? info.type : "neutral";
+        const hex = ROLE_COLORS[roleType] || ROLE_COLORS.neutral;
+
+        obj.bodyMat.emissive.setHex(hex);
+        obj.bodyMat.emissiveIntensity = info ? 0.68 : 0.2;
+        obj.haloMat.color.setHex(hex);
+        obj.haloMat.opacity = info ? 0.95 : 0.45;
+      });
+    }
+
+    function updateLabelStyles() {
+      Object.entries(labelElements).forEach(([person, el]) => {
+        const plaque = el.querySelector(".ema-plaque");
+        const tag = el.querySelector(".role-tag");
+        if (!plaque || !tag) return;
+
+        plaque.classList.remove(
+          "ema-target",
+          "ema-parent",
+          "ema-child",
+          "ema-sibling",
+          "ema-grandparent",
+          "ema-other"
+        );
+
+        const info = highlightedRoles[person];
+        if (info) {
+          plaque.classList.add(`ema-${info.type}`);
+          tag.textContent = info.role;
+        } else {
+          tag.textContent = "Member";
+        }
+      });
+    }
+
+    function updateLabelsProjection() {
+      if (!camera || !renderer) return;
+      const width = renderer.domElement.clientWidth;
+      const height = renderer.domElement.clientHeight;
+      const tempV = new THREE.Vector3();
+
+      Object.entries(nodeMeshes).forEach(([person, obj]) => {
+        const el = labelElements[person];
+        if (!el) return;
+
+        tempV.copy(obj.holder.position);
+        tempV.y += 0.85;
+        tempV.project(camera);
+
+        // Hide label if behind camera
+        if (tempV.z > 1) {
+          el.style.display = "none";
+          return;
+        }
+
+        const x = (tempV.x * 0.5 + 0.5) * width;
+        const y = (-tempV.y * 0.5 + 0.5) * height;
+        el.style.display = "block";
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+      });
+    }
+
+    function focusCameraOnNode(person) {
+      if (!controls || !nodePositions[person]) return;
+      const targetPos = nodePositions[person];
+      controls.target.set(targetPos.x * 0.45, Math.max(1.5, targetPos.y * 0.75), 0);
+    }
+
+    function resetCameraView() {
+      if (!camera || !controls) return;
+      camera.position.set(0, 7.5, 22);
+      controls.target.set(0, 3.2, 0);
+      controls.update();
+    }
+
+    function toggleAutoOrbit() {
+      if (!controls) return;
+      controls.autoRotate = !controls.autoRotate;
+      const btn = document.getElementById("btn-auto-orbit");
+      if (btn) {
+        btn.textContent = `Auto-Orbit: ${controls.autoRotate ? "ON" : "OFF"}`;
+      }
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById("canvas-container");
+      if (!container || !camera || !renderer) return;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      const elapsed = clock ? clock.getElapsedTime() : 0;
+
+      // Gentle floating motion on Ema lantern nodes
+      Object.values(nodeMeshes).forEach((obj, idx) => {
+        obj.holder.position.y = obj.baseY + Math.sin(elapsed * 1.6 + idx * 0.9) * 0.08;
+        obj.holder.rotation.y = Math.sin(elapsed * 0.7 + idx) * 0.12;
+      });
+
+      // Animate light pulses flowing down parent -> child branches
+      lineagePulses.forEach((pulse) => {
+        pulse.t = (pulse.t + pulse.speed) % 1;
+        const pt = pulse.curve.getPointAt(pulse.t);
+        pulse.mesh.position.copy(pt);
+      });
+
+      // Animate drifting sakura petals
+      if (sakuraPetals) {
+        const posAttr = sakuraPetals.geometry.attributes.position;
+        for (let i = 0; i < petalVelocities.length; i++) {
+          const v = petalVelocities[i];
+          let x = posAttr.getX(i) + v.driftX + Math.sin(elapsed + v.phase) * 0.006;
+          let y = posAttr.getY(i) - v.fall;
+          if (y < -0.4) {
+            y = 15.5;
+            x = (Math.random() - 0.5) * 34;
+          }
+          posAttr.setX(i, x);
+          posAttr.setY(i, y);
+        }
+        posAttr.needsUpdate = true;
+      }
+
+      if (controls) controls.update();
+      updateLabelsProjection();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      try {
+        initThreeJS();
+      } catch (err) {
+        console.error("Three.js initialization warning:", err);
+      }
+      loadPreset("james_tom");
+      animate();
+    };
+  </script>
+</body>
+</html>
